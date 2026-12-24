@@ -175,21 +175,43 @@ function taskById(id) { return tasks.find((t) => t.id === id); }
 // ---------- rendering ----------
 
 function ring(pct, label, sub) {
-  const r = 40, c = 2 * Math.PI * r;
+  const r = 62, c = 2 * Math.PI * r;
   const off = c * (1 - Math.min(1, Math.max(0, pct)));
-  return `<div class="ring"><svg width="96" height="96" viewBox="0 0 96 96">
-    <circle cx="48" cy="48" r="${r}" fill="none" stroke="#ece2cf" stroke-width="9"/>
-    <circle cx="48" cy="48" r="${r}" fill="none" stroke="#0e9a6c" stroke-width="9" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}"/>
-  </svg><div class="ring-txt"><b>${label}</b><span>${sub}</span></div></div>`;
+  const pctTxt = Math.round(pct * 100);
+  return `<div class="ring"><svg width="148" height="148" viewBox="0 0 148 148">
+    <defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0e9a6c"/><stop offset="100%" stop-color="#c9a227"/>
+    </linearGradient></defs>
+    <circle cx="74" cy="74" r="${r}" fill="none" stroke="#ece2cf" stroke-width="12"/>
+    <circle cx="74" cy="74" r="${r}" fill="none" stroke="url(#ringGrad)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${off}"/>
+  </svg><div class="ring-txt"><b>${label}</b><span>${sub}</span><span class="pct-pill">${pctTxt}%</span></div></div>`;
+}
+
+function taskIcon(title) {
+  if (/فجر/.test(title)) return ["🕌", "mint"];
+  if (/أذكار الصباح|صباح/.test(title)) return ["🌅", "cream"];
+  if (/قرآن|ورد/.test(title)) return ["📖", "mint"];
+  if (/أذكار المساء|مساء/.test(title)) return ["🌙", "lav"];
+  if (/صيام|صوم/.test(title)) return ["🌙", "cream"];
+  if (/صلاة/.test(title)) return ["🕌", "mint"];
+  if (/ذكر/.test(title)) return ["📿", "gold"];
+  return ["✨", "cream"];
+}
+
+function avatarHtml(name, cls = "") {
+  const ch = (name || "ع").trim().charAt(0);
+  return `<div class="avatar ${cls}">${esc(ch)}</div>`;
 }
 
 function taskCard(t, done, date, opts = {}) {
   const missed = opts.missed;
+  const [ic, tone] = taskIcon(t.title);
   return `<div class="task${done ? " done" : ""}">
-    <button class="check${done ? " on" : ""}" data-toggle="${t.id}" data-date="${date}" data-points="${t.points}" ${opts.busy ? "disabled" : ""}>${done ? "✓" : ""}</button>
-    <div><div class="t-title">${esc(t.title)}</div>
+    <div class="t-ic ${tone}">${ic}</div>
+    <div class="t-body"><div class="t-title">${esc(t.title)}</div>
+    <div><span class="pts-pill">★ ${t.points} نقاط</span></div>
     <div class="t-meta">${t.frequency === "daily" ? "كل يوم" : t.frequency === "every_2_days" ? "كل يومين" : t.frequency === "weekly" ? "كل أسبوع" : "مرة واحدة"}${missed ? " • فاتتك امبارح" : ""}</div></div>
-    <div class="pts">+${t.points} نقطة</div>
+    <button class="check${done ? " on" : ""}" data-toggle="${t.id}" data-date="${date}" data-points="${t.points}" ${opts.busy ? "disabled" : ""}>${done ? "✓" : ""}</button>
   </div>`;
 }
 
@@ -258,9 +280,22 @@ function headerHtml() {
   const roleAr = me.role === "owner" ? "صاحب التطبيق" : me.role === "admin" ? "مشرف" : "عضو";
   return `<header class="app-head">
     <img class="logo" src="./logo.jpg" alt="زاد">
-    <div class="who"><div class="name">${esc(me.display_name || "عضو")}</div>
-    <div class="role ${me.role === "owner" ? "owner" : ""}">${roleAr} • ${me.points || 0} نقطة</div></div>
+    <div class="head-icons">
+      <button class="icon-btn" data-nav="account" aria-label="حسابي">🔔</button>
+      ${avatarHtml(me.display_name || "عضو")}
+    </div>
   </header>`;
+}
+
+function greetingHtml() {
+  const now = new Date();
+  const hour = Number(new Intl.DateTimeFormat("en", { timeZone: TZ, hour: "numeric", hour12: false }).format(now));
+  const greet = hour < 12 ? "صباح الخير" : hour < 17 ? "نهارك سعيد" : "مساء الخير";
+  const dateStr = new Intl.DateTimeFormat("ar-EG", { timeZone: TZ, weekday: "long", day: "numeric", month: "long" }).format(now);
+  const first = (me.display_name || "صديقي").trim().split(/\s+/)[0];
+  return `<div class="greet"><div class="date">☀ ${esc(dateStr)}</div>
+    <h1>${greet}، ${esc(first)}</h1>
+    <p>يوم جديد، فرصة جديدة لزيادة أجرك</p></div>`;
 }
 
 function installBannerHtml() {
@@ -336,9 +371,11 @@ function renderToday() {
   const weekStart = addDays(today, -6);
   const weekPts = pointsFor(me.id, (d) => d >= weekStart && d <= today);
 
-  let h = `<div class="card"><div class="ring-row">
-      ${ring(pct / 100, `${doneToday.size}/${todayTasks.length}`, "من مهام اليوم")}
-      <div><div class="big-num">${todayPts} نقطة</div><div class="muted">نقطك النهارده • ${weekPts} نقطة آخر 7 أيام • سلسلة ${streakFor(me.id)} يوم</div></div>
+  let h = greetingHtml() + `<div class="card progress-card"><div class="ring-row">
+      ${ring(pct / 100, `${doneToday.size}`, `من ${todayTasks.length} مهام مكتملة`)}
+      <div class="progress-txt"><h2>تقدم اليوم</h2>
+      <p>أنجزت ${doneToday.size} مهام حتى الآن،<br>استمر، باقي ${todayTasks.length - doneToday.size} ${todayTasks.length - doneToday.size === 1 ? "مهمة" : todayTasks.length - doneToday.size === 2 ? "مهمتان" : "مهام"} فقط</p>
+      <span class="encourage">✦ ما شاء الله، وردك اليوم في تقدم</span></div>
     </div>
     <div class="stat-row">
       <div class="stat"><b>${doneToday.size}</b><span>عملتها النهارده</span></div>
@@ -349,7 +386,7 @@ function renderToday() {
   if (todayTasks.length === 0) {
     h += `<div class="card"><h3>لسه مفيش مهام لليوم</h3><p class="muted">${me.role === "member" ? "المشرف لسه مضافش مهمات، هتظهر هنا أول ما يضيفها." : "ادخل على قسم المشرف وضيف أول مهمة، وهتظهر عند الكل على طول."}</p></div>`;
   } else {
-    h += `<div>${todayTasks.map((t) => taskCard(t, doneToday.has(t.id), today)).join("")}</div>`;
+    h += `<div class="section-head"><h2>مهام اليوم</h2><button data-nav="leaders">عرض الكل &lt;</button></div><div>${todayTasks.map((t) => taskCard(t, doneToday.has(t.id), today)).join("")}</div>`;
   }
 
   if (missedY.length) {
@@ -387,8 +424,11 @@ function renderLeaders() {
   const val = (r) => leadersPeriod === "today" ? r.today : leadersPeriod === "week" ? r.week : leadersPeriod === "month" ? r.month : r.all;
   const sorted = [...rows].sort((a, b) => val(b) - val(a));
   const top = sorted.slice(0, 3);
-  const order = [top[1], top[0], top[2]].filter(Boolean);
-  let h = `<div class="card"><h2>الأوائل</h2>
+  const order = [top[2], top[0], top[1]].filter(Boolean);
+  let h = `<div class="page-title"><h1>لوحة الصدارة</h1>
+    <p>أصدقاؤك الأكثر التزامًا بعاداتهم اليوم</p>
+    <span class="title-pill">🏆 ${leadersPeriod === "today" ? "اليوم" : leadersPeriod === "week" ? "الأسبوع" : leadersPeriod === "month" ? "الشهر" : "الكل"}</span></div>
+  <div class="card">
     <div class="seg">
       <button data-period="today" class="${leadersPeriod === "today" ? "on" : ""}">اليوم</button>
       <button data-period="week" class="${leadersPeriod === "week" ? "on" : ""}">الأسبوع</button>
@@ -398,18 +438,23 @@ function renderLeaders() {
   if (top.length) {
     h += `<div class="podium">${order.map((r, i) => {
       const place = r === top[0] ? 1 : r === top[1] ? 2 : 3;
-      return `<div class="pod ${place === 1 ? "first" : ""}"><div class="bar" style="min-height:${place === 1 ? 110 : place === 2 ? 84 : 64}px">
-        ${place === 1 ? '<div class="crown">👑</div>' : ""}<b>${esc(r.name)}</b>
-        <span>${val(r)} نقطة</span><br><span>🔥 ${r.streak} يوم</span></div></div>`;
+      const cls = place === 1 ? "gold" : place === 2 ? "silver" : "bronze";
+      return `<div class="pod ${place === 1 ? "first" : ""}">
+        ${place === 1 ? '<div class="crown">👑</div>' : '<div style="height:26px"></div>'}
+        <div class="p-av">${avatarHtml(r.name, cls)}<span class="p-rank">${place}</span></div>
+        <b>${esc(r.name)}</b><br>
+        <span class="p-pts ${place === 1 ? "" : "light"}">🔥 ${val(r)} نقطة</span>
+        <div class="step ${place === 2 ? "silver" : place === 3 ? "bronze" : ""}" style="height:${place === 1 ? 96 : place === 2 ? 70 : 54}px">${place}</div></div>`;
     }).join("")}</div>`;
   }
+  h += `</div>`;
   h += sorted.map((r, i) => `<div class="leader-row ${r.id === me.id ? "me" : ""}">
       <div class="rank">${i + 1}</div>
-      <div><div class="lname">${esc(r.name)} ${r.role === "owner" ? '<span class="badge">صاحب التطبيق</span>' : r.role === "admin" ? '<span class="badge admin">مشرف</span>' : ""}</div>
-      <div class="small">عمل ${r.doneToday} النهارده • سلسلة ${r.streak} يوم</div></div>
-      <div class="lpts">${val(r)} نقطة</div>
+      ${avatarHtml(r.name)}
+      <div><div class="lname">${r.id === me.id ? "أنت" : esc(r.name)} ${r.role === "owner" ? '<span class="badge">صاحب التطبيق</span>' : r.role === "admin" ? '<span class="badge admin">مشرف</span>' : ""}</div>
+      <div class="small">سلسلة ${r.streak} يوم • عمل ${r.doneToday} النهارده</div></div>
+      <div class="lpts">${val(r)}<span>نقطة ↗</span></div>
     </div>`).join("");
-  h += `</div>`;
   setTimeout(() => {
     document.querySelectorAll("[data-period]").forEach((b) => b.onclick = () => { leadersPeriod = b.dataset.period; render(); });
   }, 0);
@@ -422,23 +467,60 @@ function renderAdmin() {
   const todayTasks = tasks.filter((t) => occursOn(t, today));
   const possibleWeek = last7.reduce((s, d) => s + tasks.filter((t) => occursOn(t, d)).length, 0);
   const doneCount = (id, dates) => completions.filter((c) => c.user_id === id && dates.includes(c.done_on)).length;
+  const doneTodayAll = completions.filter((c) => c.done_on === today).length;
+  const possibleToday = profiles.length * todayTasks.length;
+  const commitPct = possibleToday ? Math.round((doneTodayAll / possibleToday) * 100) : 0;
+  const fullToday = profiles.filter((p) => todayTasks.length && doneCount(p.id, [today]) === todayTasks.length);
+  const partialToday = profiles.filter((p) => { const d = doneCount(p.id, [today]); return d > 0 && d < todayTasks.length; });
+  const noneToday = profiles.filter((p) => doneCount(p.id, [today]) === 0);
 
-  let h = `<div class="card"><h2>لوحة المشرف</h2><p class="muted">مين عمل ومين معملش النهارده وخلال الأسبوع</p>
-    <h3>النهارده</h3>
-    ${profiles.map((p) => {
-      const done = doneCount(p.id, [today]);
-      const pct = todayTasks.length ? Math.round((done / todayTasks.length) * 100) : 0;
-      return `<div class="bar-row"><div class="blabel">${esc(p.display_name || "عضو")}</div>
-        <div class="bar-track"><div class="bar-fill" style="width:${pct}%"></div></div>
-        <div class="bar-val">${done}/${todayTasks.length}</div></div>`;
-    }).join("")}
-    <h3 style="margin-top:14px">خلال الأسبوع</h3>
-    ${profiles.map((p) => {
+  // donut segments: done (green), partial (gold), not done (beige)
+  const R = 62, C = 2 * Math.PI * R;
+  const fDone = possibleToday ? doneTodayAll / possibleToday : 0;
+  const fPart = possibleToday ? (partialToday.length * todayTasks.length) / possibleToday * 0 : 0;
+  const donut = `<div class="donut"><svg width="148" height="148" viewBox="0 0 148 148">
+    <circle cx="74" cy="74" r="${R}" fill="none" stroke="#ece2cf" stroke-width="13"/>
+    <circle cx="74" cy="74" r="${R}" fill="none" stroke="#0e9a6c" stroke-width="13" stroke-linecap="round" stroke-dasharray="${C * fDone} ${C}" stroke-dashoffset="0"/>
+  </svg><div class="donut-txt"><b>${commitPct}%</b><span>مكتمل اليوم</span></div></div>`;
+
+  let h = `<div class="page-title"><h1>لوحة التحكم</h1>
+    <p>نظرة شاملة على أداء الفريق اليوم</p>
+    <span class="title-pill">📅 ${esc(today)}</span></div>
+  <div class="stat-cards">
+    <div class="stat-card"><div class="s-ic">👥</div><b>${profiles.length}</b><span>الأعضاء</span></div>
+    <div class="stat-card"><div class="s-ic">✅</div><b>${doneTodayAll}</b><span>مهام اليوم</span></div>
+    <div class="stat-card"><div class="s-ic">📈</div><b>${commitPct}%</b><span>نسبة الالتزام</span></div>
+  </div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3>إنجاز اليوم</h3><span class="small">اليوم ▾</span></div>
+    <p class="muted" style="margin:0 0 10px">نسبة اكتمال مهام جميع الأعضاء</p>
+    <div class="donut-row">${donut}
+      <div class="legend">
+        <div class="lg"><span class="dot" style="background:#0e9a6c"></span>تم إنجازها<b>${doneTodayAll} مهمة</b></div>
+        <div class="lg"><span class="dot" style="background:#c9a227"></span>قيد التنفيذ<b>${partialToday.length} أعضاء</b></div>
+        <div class="lg"><span class="dot" style="background:#ece2cf"></span>لم تُنجز بعد<b>${noneToday.length} أعضاء</b></div>
+      </div>
+    </div>
+    <div style="margin-top:12px"><span class="encourage">↗ أفضل من الأمس</span></div>
+  </div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3>إنجاز الأعضاء خلال الأسبوع</h3><span class="small">عرض التقرير &lt;</span></div>
+    <p class="muted" style="margin:0 0 6px">متوسط النسبة اليومية لكل عضو</p>
+    <div class="week-bars">${profiles.map((p) => {
       const done = doneCount(p.id, last7);
       const pct = possibleWeek ? Math.round((done / possibleWeek) * 100) : 0;
-      return `<div class="bar-row"><div class="blabel">${esc(p.display_name || "عضو")}</div>
-        <div class="bar-track"><div class="bar-fill gold" style="width:${pct}%"></div></div>
-        <div class="bar-val">${done}/${possibleWeek}</div></div>`;
+      const top = profiles.length && pct === Math.max(...profiles.map((q) => possibleWeek ? Math.round((doneCount(q.id, last7) / possibleWeek) * 100) : 0));
+      return `<div class="wb">${top && pct > 0 ? '<div style="font-size:16px">👑</div>' : ""}<div class="wpct">${pct}%</div>
+        <div class="wfill ${top && pct > 0 ? "gold" : ""}" style="height:${Math.max(6, Math.round((pct / 100) * 110))}px"></div>
+        ${avatarHtml(p.display_name || "عضو", "w-av")}<span class="wname">${esc((p.display_name || "عضو").split(/\s+/)[0])}</span></div>`;
+    }).join("")}</div>
+  </div>
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3>حالة مهام اليوم</h3><span class="small">الكل &lt;</span></div>
+    <p class="muted" style="margin:0 0 6px">من أنجز ومن لم ينجز بعد</p>
+    <div style="display:flex;align-items:center;gap:8px;margin:8px 0 4px"><span style="color:#0e9a6c;font-weight:800">✓</span><b>أنجزوا اليوم</b><span class="small" style="margin-inline-start:auto">${fullToday.length} أعضاء</span></div>
+    ${fullToday.length ? fullToday.map((p) => `<div class="status-row">${avatarHtml(p.display_name || "عضو")}<div><div class="s-name">${esc(p.display_name || "عضو")}</div><div class="s-sub">${todayTasks.length} من ${todayTasks.length} مهام</div></div><span class="s-mark ok">✓</span></div>`).join("") : '<p class="muted">لسه محدش خلّص كل مهام النهارده.</p>'}
+    <div style="display:flex;align-items:center;gap:8px;margin:12px 0 4px"><span style="color:#b23a2a;font-weight:800">✕</span><b>لم ينجزوا بعد</b><span class="small" style="margin-inline-start:auto">${profiles.length - fullToday.length} أعضاء</span></div>
+    ${profiles.filter((p) => !fullToday.includes(p)).map((p) => {
+      const d = doneCount(p.id, [today]);
+      return `<div class="status-row">${avatarHtml(p.display_name || "عضو")}<div><div class="s-name">${esc(p.display_name || "عضو")}</div><div class="s-sub">${d} من ${todayTasks.length} مهام</div></div><div class="mini-track"><div class="mini-fill" style="width:${todayTasks.length ? Math.round((d / todayTasks.length) * 100) : 0}%"></div></div><span class="s-mark no">✕</span></div>`;
     }).join("")}
   </div>`;
 
