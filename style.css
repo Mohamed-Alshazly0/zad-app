@@ -96,6 +96,7 @@ header.app-head .who .role.owner { color: var(--gold); font-weight: 700; }
   box-shadow: var(--shadow-card);
   padding: 20px;
   margin-bottom: 14px;
+  overflow: hidden;
 }
 .card h2 { margin: 0 0 4px; color: var(--heading); font-size: 21px; font-weight: 800; }
 .card h3 { margin: 0 0 8px; color: var(--heading); font-size: 18px; font-weight: 800; }
@@ -276,13 +277,16 @@ label.f input:focus, label.f select:focus, label.f textarea:focus { border-color
 .bar-fill { height: 100%; background: linear-gradient(90deg, #0e9a6c, #064e3b); border-radius: 999px; }
 .bar-fill.gold { background: linear-gradient(90deg, #d9b64a, #a97e14); }
 .bar-val { width: 46px; text-align: end; font-weight: 800; color: var(--heading); flex: none; }
-.week-bars { display: flex; align-items: flex-end; gap: 8px; height: 185px; padding-top: 10px; }
-.week-bars .wb { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
-.week-bars .wb .wpct { font-size: 12px; font-weight: 800; color: var(--accent); }
-.week-bars .wb .wfill { width: 100%; max-width: 38px; background: linear-gradient(180deg, #0e9a6c, #064e3b); border-radius: 10px 10px 0 0; min-height: 4px; }
+.week-bars { display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: flex-end; gap: 8px; height: 190px; padding: 2px 2px 4px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.week-bars::-webkit-scrollbar { height: 4px; }
+.week-bars::-webkit-scrollbar-thumb { background: var(--border); border-radius: 999px; }
+.week-bars .wb { flex: 0 0 58px; width: 58px; min-width: 58px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+.week-bars .wb .crown-slot { height: 20px; line-height: 20px; font-size: 16px; flex: none; }
+.week-bars .wb .wpct { font-size: 12px; font-weight: 800; color: var(--accent); white-space: nowrap; flex: none; }
+.week-bars .wb .wfill { width: 38px; flex: none; background: linear-gradient(180deg, #0e9a6c, #064e3b); border-radius: 10px 10px 0 0; min-height: 4px; }
 .week-bars .wb .wfill.gold { background: linear-gradient(180deg, #d9b64a, #a97e14); }
-.week-bars .wb .w-av { width: 34px; height: 34px; font-size: 14px; border-width: 2px; }
-.week-bars .wb span.wname { font-size: 11px; color: var(--dim); }
+.week-bars .wb .w-av { width: 34px; height: 34px; font-size: 14px; border-width: 2px; flex: none; }
+.week-bars .wb span.wname { font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 58px; text-align: center; flex: none; }
 .status-row { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--border); }
 .status-row:last-child { border-bottom: 0; }
 .status-row .avatar { width: 42px; height: 42px; font-size: 16px; border-width: 2px; }
@@ -302,7 +306,7 @@ label.f input:focus, label.f select:focus, label.f textarea:focus { border-color
 .member-row { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--border); }
 .member-row:last-child { border-bottom: 0; }
 .member-row .mname { font-weight: 800; color: var(--heading); }
-.member-row .mact { margin-inline-start: auto; display: flex; gap: 6px; }
+.member-row .mact { margin-inline-start: auto; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 textarea.excuse-box { width: 100%; border: 1.5px solid var(--border); border-radius: 12px; padding: 10px; min-height: 64px; margin: 8px 0; }
 
 /* ---------- bottom nav: floating pill ---------- */

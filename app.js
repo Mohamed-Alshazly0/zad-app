@@ -545,8 +545,8 @@ function renderAdmin() {
       const done = doneCount(p.id, last7);
       const pct = possibleWeek ? Math.round((done / possibleWeek) * 100) : 0;
       const top = profiles.length && pct === Math.max(...profiles.map((q) => possibleWeek ? Math.round((doneCount(q.id, last7) / possibleWeek) * 100) : 0));
-      return `<div class="wb">${top && pct > 0 ? '<div style="font-size:16px">👑</div>' : ""}<div class="wpct">${pct}%</div>
-        <div class="wfill ${top && pct > 0 ? "gold" : ""}" style="height:${Math.max(6, Math.round((pct / 100) * 110))}px"></div>
+      return `<div class="wb">${top && pct > 0 ? '<div class="crown-slot">👑</div>' : '<div class="crown-slot"></div>'}<div class="wpct">${pct}%</div>
+        <div class="wfill ${top && pct > 0 ? "gold" : ""}" style="height:${Math.max(6, Math.round((pct / 100) * 84))}px"></div>
         ${avatarHtml(p.display_name || "عضو", "w-av")}<span class="wname">${esc((p.display_name || "عضو").split(/\s+/)[0])}</span></div>`;
     }).join("")}</div>
   </div>
@@ -600,9 +600,10 @@ function renderAdmin() {
     h += `<div class="card"><h3>الأعضاء والمشرفين</h3>
       ${profiles.map((p) => `<div class="member-row"><div><div class="mname">${esc(p.display_name || "عضو")}</div>
         <div class="small">${p.role === "owner" ? "صاحب التطبيق" : p.role === "admin" ? "مشرف" : "عضو"}</div></div>
-        <div class="mact">${p.id !== me.id && p.role !== "owner" ? (p.role === "admin"
+        <div class="mact">${p.id !== me.id && p.role !== "owner" ? `${p.role === "admin"
           ? `<button class="btn ghost sm" data-role="${p.id}" data-to="member">نزّله عضو</button>`
-          : `<button class="btn sm" data-role="${p.id}" data-to="admin">ارفع مشرف</button>`) : ""}</div></div>`).join("")}
+          : `<button class="btn sm" data-role="${p.id}" data-to="admin">ارفع مشرف</button>`}
+          <button class="btn danger sm" data-del-account="${p.id}" data-del-name="${esc(p.display_name || "عضو")}">🗑 احذف الحساب</button>` : ""}</div></div>`).join("")}
     </div>`;
   }
   setTimeout(() => {
@@ -610,6 +611,7 @@ function renderAdmin() {
     document.querySelectorAll("[data-del-task]").forEach((b) => b.onclick = () => deleteTask(b.dataset.delTask));
     document.querySelectorAll("[data-decide]").forEach((b) => b.onclick = () => decideExcuse(b.dataset.decide, b.dataset.approve === "1"));
     document.querySelectorAll("[data-role]").forEach((b) => b.onclick = () => setRole(b.dataset.role, b.dataset.to));
+    document.querySelectorAll("[data-del-account]").forEach((b) => b.onclick = () => deleteAccount(b.dataset.delAccount, b.dataset.delName));
     const sel = $("#nt-freq-sel");
     if (sel) sel.onchange = () => { $("#nt-freq").value = sel.value; };
   }, 0);
@@ -738,6 +740,31 @@ async function deleteTask(id) {
 async function setRole(memberId, role) {
   const { error } = await supabase.from("profiles").update({ role }).eq("id", memberId);
   if (error) { alert(arErr(error, "معرفناش نغيّر الدور")); return; }
+  await refresh();
+}
+
+async function deleteAccount(memberId, name) {
+  // Owner only: this button only renders inside the owner-only members list,
+  // and never for the owner's own row or any owner row. Defense in depth:
+  if (!me || me.role !== "owner" || memberId === me.id) return;
+  const target = profiles.find((p) => p.id === memberId);
+  if (target && target.role === "owner") return;
+  const display = (name || "").trim() || (target && target.display_name) || "العضو";
+  if (!confirm(`احذف حساب ${display} نهائياً؟ مش هينفع يرجع`)) return;
+  // Delete child rows first, then the profile (best effort: keep going if
+  // one delete fails, and report the first error at the end).
+  const errs = [];
+  const d1 = await supabase.from("completions").delete().eq("user_id", memberId);
+  if (d1.error) errs.push(d1.error);
+  const d2 = await supabase.from("excuses").delete().eq("user_id", memberId);
+  if (d2.error) errs.push(d2.error);
+  const d3 = await supabase.from("profiles").delete().eq("id", memberId);
+  if (d3.error) errs.push(d3.error);
+  if (errs.length) {
+    alert(arErr(errs[0], "معرفناش نحذف الحساب، جرّب تاني"));
+    await refresh();
+    return;
+  }
   await refresh();
 }
 
