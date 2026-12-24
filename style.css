@@ -333,3 +333,6 @@ nav.bottom button.on { background: var(--accent); color: #fff; box-shadow: 0 6px
 }
 .install-banner img { width: 44px; height: 44px; border-radius: 10px; }
 .install-banner .ib-txt { flex: 1; font-size: 14px; color: var(--heading); font-weight: 700; }
+.install-steps { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; margin-top: 10px; font-size: 14px; color: var(--heading); line-height: 1.8; }
+.install-steps b { display: block; margin-bottom: 2px; }
+.icon-btn.install-mini { background: var(--gold-soft); color: var(--gold); font-size: 19px; }

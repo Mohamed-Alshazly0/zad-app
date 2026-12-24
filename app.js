@@ -241,9 +241,12 @@ function renderAuth(errorMsg = "", okMsg = "") {
         <button class="btn ghost" id="forgotSend">ابعتلي رابط تغيير الباسورد</button>
         <div class="small" id="forgotMsg" style="margin-top:8px"></div>
       </div>
+      <button class="btn ghost" id="installAuthBtn" type="button" style="margin-top:14px">⬇ ثبّت التطبيق على الشاشة الرئيسية</button>
+      <div id="installStepsAuth" class="install-steps hidden"></div>
     </div>`;
   app.querySelectorAll("[data-auth-tab]").forEach((b) => b.onclick = () => { authMode = b.dataset.authTab; renderAuth(); });
   $("#forgotBtn").onclick = () => $("#forgotBox").classList.toggle("hidden");
+  $("#installAuthBtn").onclick = () => installApp($("#installStepsAuth"));
   $("#forgotSend").onclick = async () => {
     const email = $("#forgotEmail").value.trim();
     if (!email) { $("#forgotMsg").textContent = "اكتب إيميلك الأول"; return; }
@@ -281,6 +284,7 @@ function headerHtml() {
   return `<header class="app-head">
     <img class="logo" src="./logo.jpg" alt="زاد">
     <div class="head-icons">
+      <button class="icon-btn install-mini" id="installHeaderBtn" type="button" title="ثبّت التطبيق على الشاشة الرئيسية" aria-label="ثبّت التطبيق على الشاشة الرئيسية">⬇</button>
       <button class="icon-btn" data-nav="account" aria-label="حسابي">🔔</button>
       ${avatarHtml(me.display_name || "عضو")}
     </div>
@@ -308,6 +312,38 @@ function installBannerHtml() {
 }
 
 let deferredPrompt = null;
+
+// ---------- تثبيت التطبيق (PWA): زر واحد مشترك لكل الأماكن ----------
+// deferredPrompt يتخزن هنا مرة واحدة، وكل أزرار التثبيت (الدخول، الجرس، حسابي، البانر)
+// بتستخدم نفس الدالة دي، فالزر يشتغل حتى لو ظهر قبل ما المتصفح يجهز العرض.
+function isIOSDevice() {
+  return /iphone|ipad|ipod/i.test(navigator.userAgent || "") && !window.MSStream;
+}
+function installStepsText() {
+  if (isIOSDevice()) return "آيفون (سفاري): دوس زر المشاركة ⤴ تحت، وبعدين اختار «إضافة إلى الشاشة الرئيسية».";
+  return "أندرويد (كروم): دوس ⋮ فوق، وبعدين اختار «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».";
+}
+function installStepsHtml() {
+  return `<b>عشان تثبّت زاد بأيقونته:</b>${installStepsText()}`;
+}
+async function installApp(stepsEl) {
+  if (deferredPrompt) {
+    const p = deferredPrompt;
+    deferredPrompt = null;
+    try { await p.prompt(); await p.userChoice; } catch {}
+    const b = $("#installBanner");
+    if (b) b.classList.add("hidden");
+    return true;
+  }
+  // المتصفح معرضش نافذة التثبيت (مثال: آيفون، أو التطبيق متثبت أصلًا): ورّي الخطوات اليدوية.
+  if (stepsEl) {
+    stepsEl.innerHTML = installStepsHtml();
+    stepsEl.classList.remove("hidden");
+  } else {
+    alert(installStepsText());
+  }
+  return false;
+}
 window.addEventListener("beforeinstallprompt", (e) => {
   e.preventDefault();
   deferredPrompt = e;
@@ -347,15 +383,16 @@ function render() {
   app.innerHTML = html;
   bindCommon();
   const ib = $("#installBtn");
-  if (ib) ib.onclick = async () => {
-    if (deferredPrompt) { deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $("#installBanner").classList.add("hidden"); }
-    else { alert("من قائمة المتصفح اختار «إضافة إلى الشاشة الرئيسية»"); }
-  };
+  if (ib) ib.onclick = () => installApp();
 }
 
 function bindCommon() {
   app.querySelectorAll("[data-toggle]").forEach((b) => b.onclick = () => toggleTask(b.dataset.toggle, b.dataset.date, Number(b.dataset.points)));
   app.querySelectorAll("[data-nav]").forEach((b) => b.onclick = () => { tab = b.dataset.nav; render(); });
+  const hb = $("#installHeaderBtn");
+  if (hb) hb.onclick = () => installApp();
+  const ab = $("#installAccountBtn");
+  if (ab) ab.onclick = () => installApp($("#installStepsAccount"));
 }
 
 function renderToday() {
@@ -612,7 +649,9 @@ function renderAccount() {
     <label class="f">غيّر اسمك<input id="renameInput" type="text" value="${esc(me.display_name || "")}" maxlength="60"></label>
     <button class="btn ghost" id="renameBtn" style="margin-bottom:10px">احفظ الاسم</button>
     <button class="btn danger" id="signOutBtn">تسجيل الخروج</button>
-    <p class="small" style="margin-top:14px">لتثبيت التطبيق على الشاشة الرئيسية: من قائمة المتصفح اختار «إضافة إلى الشاشة الرئيسية»، وهيتفتح بأيقونة زاد من غير شريط متصفح.</p>
+    <button class="btn" id="installAccountBtn" type="button" style="margin-top:14px">⬇ ثبّت التطبيق على الشاشة الرئيسية</button>
+    <div id="installStepsAccount" class="install-steps hidden"></div>
+    <p class="small" style="margin-top:10px">بعد التثبيت هيتفتح زاد بأيقونته من الشاشة الرئيسية، من غير شريط متصفح.</p>
   </div>`;
 }
 
