@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>زاد — عادات يومية</title>
+<meta name="description" content="زاد — تطبيق متابعة وتشجيع العادات اليومية بين الأصحاب">
+<meta name="theme-color" content="#0a6b4f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="زاد">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="./icons/icon-512.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="loading">جاري التحميل…</div>
+</div>
+
+<nav class="bottom hidden" id="bottomNav">
+  <button data-tab="today" class="on"><span class="ic">✓</span>مهامي</button>
+  <button data-tab="leaders"><span class="ic">🏆</span>الأوائل</button>
+  <button data-tab="admin" id="navAdminBtn"><span class="ic">📊</span>المشرف</button>
+  <button data-tab="reports" id="navReportsBtn"><span class="ic">📈</span>تقاريري</button>
+  <button data-tab="account"><span class="ic">👤</span>حسابي</button>
+</nav>
+
+<script type="module" src="./app.js"></script>
+<script>
+  // Register the service worker for installability / offline shell.
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
