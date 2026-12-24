@@ -284,7 +284,7 @@ function headerHtml() {
   return `<header class="app-head">
     <img class="logo" src="./logo.jpg" alt="زاد">
     <div class="head-icons">
-      <button class="icon-btn install-mini" id="installHeaderBtn" type="button" title="ثبّت التطبيق على الشاشة الرئيسية" aria-label="ثبّت التطبيق على الشاشة الرئيسية">⬇</button>
+      <button class="install-pill" id="installHeaderBtn" type="button" title="ثبّت التطبيق على الشاشة الرئيسية" aria-label="ثبّت التطبيق على الشاشة الرئيسية">⬇ ثبّت التطبيق</button>
       <button class="icon-btn" data-nav="account" aria-label="حسابي">🔔</button>
       ${avatarHtml(me.display_name || "عضو")}
     </div>

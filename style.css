@@ -335,4 +335,18 @@ nav.bottom button.on { background: var(--accent); color: #fff; box-shadow: 0 6px
 .install-banner .ib-txt { flex: 1; font-size: 14px; color: var(--heading); font-weight: 700; }
 .install-steps { background: var(--accent-soft); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; margin-top: 10px; font-size: 14px; color: var(--heading); line-height: 1.8; }
 .install-steps b { display: block; margin-bottom: 2px; }
-.icon-btn.install-mini { background: var(--gold-soft); color: var(--gold); font-size: 19px; }
+/* زر التثبيت الواضح في الترويسة: حبة خضراء مكتوب عليها، جنب الجرس، في كل الصفحات */
+.install-pill {
+  flex: none; white-space: nowrap; cursor: pointer; border: 0;
+  height: 46px; padding: 0 14px; border-radius: 999px;
+  background: linear-gradient(135deg, #0e9a6c, #064e3b); color: #fff;
+  font-weight: 800; font-size: 14px;
+  box-shadow: 0 4px 12px rgb(6 78 59 / .3);
+}
+@media (max-width: 480px) {
+  header.app-head img.logo { height: 62px; }
+  header.app-head .head-icons { gap: 8px; }
+  .install-pill { height: 42px; padding: 0 10px; font-size: 13px; }
+  .icon-btn { width: 42px; height: 42px; font-size: 19px; }
+  header.app-head .avatar { width: 42px; height: 42px; font-size: 17px; }
+}
