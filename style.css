@@ -355,15 +355,14 @@ nav.bottom button.on { background: var(--accent); color: #fff; box-shadow: 0 6px
   header.app-head .avatar { width: 42px; height: 42px; font-size: 17px; }
 }
 
-/* ---------- شاشة الافتتاح: اللوجو المتحرك عند الدخول ---------- */
-.splash { position: fixed; inset: 0; z-index: 9999; background: #064e3b; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; animation: splashOut .5s ease 2.3s forwards; pointer-events: none; }
-.splash img { width: 190px; height: auto; border-radius: 24px; animation: splashLogo 1.1s ease both, splashSway 3s ease-in-out 1.2s infinite; }
-.splash-name { color: #fff; font-size: 44px; font-weight: 900; animation: splashFade 1s ease .4s both; }
-.splash-sub { color: #d4af37; font-size: 18px; font-weight: 700; animation: splashFade 1s ease .7s both; }
+/* ---------- شاشة الافتتاح: نفس فيديو اللوجو المتحرك بالظبط ---------- */
+.splash { position: fixed; inset: 0; z-index: 9999; background: #064e3b; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.splash video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.splash-fallback { display: none; width: 190px; height: auto; border-radius: 24px; }
+.splash.done { opacity: 0; visibility: hidden; transition: opacity .4s ease; }
+.splash.no-video video { display: none; }
+.splash.no-video .splash-fallback { display: block; animation: splashLogo 1s ease both; }
 @keyframes splashLogo { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: scale(1); } }
-@keyframes splashFade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes splashSway { 0%,100% { transform: rotate(-1.5deg); } 50% { transform: rotate(1.5deg); } }
-@keyframes splashOut { to { opacity: 0; visibility: hidden; } }
 /* اللوجو فوق في التطبيق: حركة خفيفة مستمرة */
 header.app-head img.logo { animation: headLogo 4s ease-in-out infinite; }
 @keyframes headLogo { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }

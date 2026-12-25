@@ -20,7 +20,7 @@
 <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-<div class="splash" id="splash"><img src="./logo.jpg" alt="زاد"><div class="splash-name">زاد</div><div class="splash-sub">عادات يومية</div></div>
+<div class="splash" id="splash"><video id="splashVideo" src="./splash.mp4" autoplay muted playsinline preload="auto"></video><img class="splash-fallback" src="./logo.jpg" alt="زاد"></div>
 <div class="wrap" id="app">
   <div class="loading">جاري التحميل…</div>
 </div>
@@ -35,6 +35,17 @@
 
 <script type="module" src="./app.js"></script>
 <script>
+  // شاشة الافتتاح: اخفيها لما الفيديو يخلص، ولو الفيديو مشتغلش اعرض اللوجو الثابت.
+  (function () {
+    var sp = document.getElementById('splash'), v = document.getElementById('splashVideo');
+    var done = function () { if (sp) sp.classList.add('done'); setTimeout(function(){ if (sp) sp.remove(); }, 500); };
+    if (v) {
+      v.addEventListener('ended', done);
+      v.addEventListener('error', function () { if (sp) sp.classList.add('no-video'); setTimeout(done, 2500); });
+      var p = v.play(); if (p && p.catch) p.catch(function () { if (sp) sp.classList.add('no-video'); setTimeout(done, 2500); });
+      setTimeout(done, 6000); // أمان: الفيديو 5 ثواني
+    }
+  })();
   // Register the service worker for installability / offline shell.
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
