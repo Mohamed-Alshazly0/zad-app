@@ -367,3 +367,12 @@ nav.bottom button.on { background: var(--accent); color: #fff; box-shadow: 0 6px
 header.app-head img.logo { animation: headLogo 4s ease-in-out infinite; }
 @keyframes headLogo { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 .auth-logo img { animation: splashLogo 1s ease both; }
+
+/* ---------- أقسام لوحة التحكم القابلة للطي ---------- */
+.coll-head { display: flex; align-items: baseline; gap: 8px; width: 100%; background: transparent; border: 0; padding: 0; cursor: pointer; text-align: start; font: inherit; color: inherit; }
+.coll-head h3 { margin: 0; }
+.coll-head .small { margin-inline-start: auto; }
+.coll-chev { color: var(--dim); font-size: 16px; line-height: 1; transition: transform .2s ease; flex: none; }
+.coll-head[aria-expanded="false"] .coll-chev { transform: rotate(90deg); }
+.coll-body[hidden] { display: none; }
+.collapsible .coll-body { margin-top: 10px; }

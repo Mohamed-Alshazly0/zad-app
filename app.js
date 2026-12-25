@@ -31,6 +31,8 @@ let completions = [];
 let excuses = [];
 let tab = "today";
 let leadersPeriod = "all";
+let statusTab = "today"; // تبويب كارت "حالة المهام" في لوحة التحكم: today | week
+const collOpen = {};     // حالة الأقسام القابلة للطي في لوحة التحكم (مقفولة افتراضيًا)
 let authMode = "in";
 let dbBlocked = false;  // true when a table returns 403 (missing GRANTs in Supabase)
 
@@ -498,6 +500,14 @@ function renderLeaders() {
   return h;
 }
 
+// ---------- أقسام لوحة التحكم القابلة للطي (مقفولة افتراضيًا) ----------
+function collSection(id, title, summary, body) {
+  const open = !!collOpen[id];
+  return `<div class="card collapsible"><button type="button" class="coll-head" data-coll="${id}" aria-expanded="${open}">
+      <h3>${title}</h3><span class="small">${summary}</span><span class="coll-chev">▾</span>
+    </button><div class="coll-body" ${open ? "" : "hidden"}>${body}</div></div>`;
+}
+
 function renderAdmin() {
   const today = cairoToday();
   const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, -(6 - i)));
@@ -519,6 +529,31 @@ function renderAdmin() {
     <circle cx="74" cy="74" r="${R}" fill="none" stroke="#ece2cf" stroke-width="13"/>
     <circle cx="74" cy="74" r="${R}" fill="none" stroke="#0e9a6c" stroke-width="13" stroke-linecap="round" stroke-dasharray="${C * fDone} ${C}" stroke-dashoffset="0"/>
   </svg><div class="donut-txt"><b>${commitPct}%</b><span>مكتمل اليوم</span></div></div>`;
+
+  // حالة المهام: كارت واحد مفتوح على طول، بتبويب اليوم / الأسبوع.
+  // الأسبوع = آخر 7 أيام (نفس نافذة "إنجاز الأعضاء خلال الأسبوع")،
+  // و"أنجز الأسبوع" = أكمل كل المهام المطلوبة في الأيام السبعة.
+  const fullWeek = profiles.filter((p) => possibleWeek > 0 && doneCount(p.id, last7) === possibleWeek);
+  const dayStatus = `
+    <p class="muted" style="margin:0 0 6px">من أنجز ومن لم ينجز بعد</p>
+    <div style="display:flex;align-items:center;gap:8px;margin:8px 0 4px"><span style="color:#0e9a6c;font-weight:800">✓</span><b>أنجزوا اليوم</b><span class="small" style="margin-inline-start:auto">${fullToday.length} أعضاء</span></div>
+    ${fullToday.length ? fullToday.map((p) => `<div class="status-row">${avatarHtml(p.display_name || "عضو")}<div><div class="s-name">${esc(p.display_name || "عضو")}</div><div class="s-sub">${todayTasks.length} من ${todayTasks.length} مهام</div></div><span class="s-mark ok">✓</span></div>`).join("") : '<p class="muted">لسه محدش خلّص كل مهام النهارده.</p>'}
+    <div style="display:flex;align-items:center;gap:8px;margin:12px 0 4px"><span style="color:#b23a2a;font-weight:800">✕</span><b>لم ينجزوا بعد</b><span class="small" style="margin-inline-start:auto">${profiles.length - fullToday.length} أعضاء</span></div>
+    ${profiles.filter((p) => !fullToday.includes(p)).map((p) => {
+      const d = doneCount(p.id, [today]);
+      return `<div class="status-row">${avatarHtml(p.display_name || "عضو")}<div><div class="s-name">${esc(p.display_name || "عضو")}</div><div class="s-sub">${d} من ${todayTasks.length} مهام</div></div><div class="mini-track"><div class="mini-fill" style="width:${todayTasks.length ? Math.round((d / todayTasks.length) * 100) : 0}%"></div></div><span class="s-mark no">✕</span></div>`;
+    }).join("")}`;
+  const weekStatus = `
+    <p class="muted" style="margin:0 0 6px">من أنجز كل مهام الأسبوع ومن لم ينجز بعد</p>
+    <div style="display:flex;align-items:center;gap:8px;margin:8px 0 4px"><span style="color:#0e9a6c;font-weight:800">✓</span><b>أنجزوا الأسبوع</b><span class="small" style="margin-inline-start:auto">${fullWeek.length} أعضاء</span></div>
+    ${fullWeek.length ? fullWeek.map((p) => `<div class="status-row">${avatarHtml(p.display_name || "عضو")}<div><div class="s-name">${esc(p.display_name || "عضو")}</div><div class="s-sub">أتم ${possibleWeek} من ${possibleWeek} مهمة خلال الأسبوع • 100%</div></div><span class="s-mark ok">✓</span></div>`).join("") : '<p class="muted">لسه محدش خلّص كل مهام الأسبوع.</p>'}
+    <div style="display:flex;align-items:center;gap:8px;margin:12px 0 4px"><span style="color:#b23a2a;font-weight:800">✕</span><b>لم ينجزوا بعد</b><span class="small" style="margin-inline-start:auto">${profiles.length - fullWeek.length} أعضاء</span></div>
+    ${profiles.filter((p) => !fullWeek.includes(p)).map((p) => {
+      const d = doneCount(p.id, last7);
+      const pct = possibleWeek ? Math.min(100, Math.round((d / possibleWeek) * 100)) : 0;
+      return `<div class="status-row">${avatarHtml(p.display_name || "عضو")}<div><div class="s-name">${esc(p.display_name || "عضو")}</div><div class="s-sub">أتم ${d} من ${possibleWeek} مهمة خلال الأسبوع • ${pct}%</div></div><div class="mini-track"><div class="mini-fill" style="width:${pct}%"></div></div><span class="s-mark no">✕</span></div>`;
+    }).join("")}`;
+  const statusBody = statusTab === "week" ? weekStatus : dayStatus;
 
   let h = `<div class="page-title"><h1>لوحة التحكم</h1>
     <p>نظرة شاملة على أداء الفريق اليوم</p>
@@ -550,19 +585,16 @@ function renderAdmin() {
         ${avatarHtml(p.display_name || "عضو", "w-av")}<span class="wname">${esc((p.display_name || "عضو").split(/\s+/)[0])}</span></div>`;
     }).join("")}</div>
   </div>
-  <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3>حالة مهام اليوم</h3><span class="small">الكل &lt;</span></div>
-    <p class="muted" style="margin:0 0 6px">من أنجز ومن لم ينجز بعد</p>
-    <div style="display:flex;align-items:center;gap:8px;margin:8px 0 4px"><span style="color:#0e9a6c;font-weight:800">✓</span><b>أنجزوا اليوم</b><span class="small" style="margin-inline-start:auto">${fullToday.length} أعضاء</span></div>
-    ${fullToday.length ? fullToday.map((p) => `<div class="status-row">${avatarHtml(p.display_name || "عضو")}<div><div class="s-name">${esc(p.display_name || "عضو")}</div><div class="s-sub">${todayTasks.length} من ${todayTasks.length} مهام</div></div><span class="s-mark ok">✓</span></div>`).join("") : '<p class="muted">لسه محدش خلّص كل مهام النهارده.</p>'}
-    <div style="display:flex;align-items:center;gap:8px;margin:12px 0 4px"><span style="color:#b23a2a;font-weight:800">✕</span><b>لم ينجزوا بعد</b><span class="small" style="margin-inline-start:auto">${profiles.length - fullToday.length} أعضاء</span></div>
-    ${profiles.filter((p) => !fullToday.includes(p)).map((p) => {
-      const d = doneCount(p.id, [today]);
-      return `<div class="status-row">${avatarHtml(p.display_name || "عضو")}<div><div class="s-name">${esc(p.display_name || "عضو")}</div><div class="s-sub">${d} من ${todayTasks.length} مهام</div></div><div class="mini-track"><div class="mini-fill" style="width:${todayTasks.length ? Math.round((d / todayTasks.length) * 100) : 0}%"></div></div><span class="s-mark no">✕</span></div>`;
-    }).join("")}
+  <div class="card"><div style="display:flex;justify-content:space-between;align-items:baseline"><h3>حالة المهام</h3><span class="small">${statusTab === "week" ? "الأسبوع" : "اليوم"}</span></div>
+    <div class="seg">
+      <button data-status-tab="today" class="${statusTab === "today" ? "on" : ""}">اليوم</button>
+      <button data-status-tab="week" class="${statusTab === "week" ? "on" : ""}">الأسبوع</button>
+    </div>
+    ${statusBody}
   </div>`;
 
-  // Add task
-  h += `<div class="card"><h3>ضيف مهمة جديدة</h3>
+  // Add task (قسم قابل للطي، مقفول افتراضيًا)
+  h += collSection("add-task", "ضيف مهمة جديدة", "مهمة جديدة", `
     <label class="f">اسم المهمة<input id="nt-title" type="text" placeholder="مثال: صلاة الفجر في المسجد" maxlength="80"></label>
     <div style="display:flex;gap:10px">
       <label class="f" style="flex:1">النقط<input id="nt-points" type="number" value="10" min="1" max="100"></label>
@@ -572,14 +604,13 @@ function renderAdmin() {
     </div>
     <label class="f">تبدأ<input id="nt-start" type="date" value="${today}"></label>
     <button class="btn" id="nt-add">ضيف المهمة</button>
-    <div class="small" id="nt-msg" style="margin-top:8px"></div></div>`;
+    <div class="small" id="nt-msg" style="margin-top:8px"></div>`);
 
-  // All tasks with edit/delete
-  h += `<div class="card"><h3>كل المهام (${tasks.length})</h3>
+  // All tasks with edit/delete (قسم قابل للطي، مقفول افتراضيًا)
+  h += collSection("all-tasks", "كل المهام", `${tasks.length} مهمة`, `
     ${tasks.length ? tasks.map((t) => `<div class="member-row"><div><div class="mname">${esc(t.title)}</div>
       <div class="small">${t.points} نقطة • ${t.frequency === "daily" ? "كل يوم" : t.frequency === "every_2_days" ? "كل يومين" : t.frequency === "weekly" ? "كل أسبوع" : "مرة واحدة"} • من ${t.starts_on}</div></div>
-      <div class="mact"><button class="btn ghost sm" data-del-task="${t.id}">امسح</button></div></div>`).join("") : '<p class="muted">لسه مفيش مهام.</p>'}
-  </div>`;
+      <div class="mact"><button class="btn ghost sm" data-del-task="${t.id}">امسح</button></div></div>`).join("") : '<p class="muted">لسه مفيش مهام.</p>'}`);
 
   // Excuses
   const pend = excuses.filter((e) => e.status === "pending");
@@ -592,21 +623,28 @@ function renderAdmin() {
         <div class="e-actions"><button class="btn sm" data-decide="${e.id}" data-approve="1">اقبل واديله النقط</button>
         <button class="btn danger sm" data-decide="${e.id}" data-approve="0">ارفض</button></div></div>`;
     }).join("") : '<p class="muted">مفيش أعذار مستنية.</p>'}
-    ${doneEx.length ? `<h3 style="margin-top:14px">أعذار اتقرر فيها</h3>` + doneEx.slice(0, 10).map((e) => `<div class="small">• ${esc(memberName(e.user_id))} — ${esc(taskById(e.task_id)?.title || "مهمة")}: ${e.status === "accepted" ? "اتقبل" : "اترفض"}</div>`).join("") : ""}
+    ${doneEx.length ? `<div class="collapsible" style="margin-top:14px"><button type="button" class="coll-head" data-coll="decided-excuses" aria-expanded="${!!collOpen["decided-excuses"]}"><h3 style="font-size:16px">أعذار اتقرر فيها</h3><span class="small">${doneEx.length}</span><span class="coll-chev">▾</span></button><div class="coll-body" ${collOpen["decided-excuses"] ? "" : "hidden"}>` + doneEx.slice(0, 10).map((e) => `<div class="small">• ${esc(memberName(e.user_id))} — ${esc(taskById(e.task_id)?.title || "مهمة")}: ${e.status === "accepted" ? "اتقبل" : "اترفض"}</div>`).join("") + `</div></div>` : ""}
   </div>`;
 
-  // Members & roles (owner only)
+  // Members & roles (owner only, قسم قابل للطي، مقفول افتراضيًا)
   if (me.role === "owner") {
-    h += `<div class="card"><h3>الأعضاء والمشرفين</h3>
+    h += collSection("members", "الأعضاء والمشرفين", `${profiles.length} أعضاء`, `
       ${profiles.map((p) => `<div class="member-row"><div><div class="mname">${esc(p.display_name || "عضو")}</div>
         <div class="small">${p.role === "owner" ? "صاحب التطبيق" : p.role === "admin" ? "مشرف" : "عضو"}</div></div>
         <div class="mact">${p.id !== me.id && p.role !== "owner" ? `${p.role === "admin"
           ? `<button class="btn ghost sm" data-role="${p.id}" data-to="member">نزّله عضو</button>`
           : `<button class="btn sm" data-role="${p.id}" data-to="admin">ارفع مشرف</button>`}
-          <button class="btn danger sm" data-del-account="${p.id}" data-del-name="${esc(p.display_name || "عضو")}">🗑 احذف الحساب</button>` : ""}</div></div>`).join("")}
-    </div>`;
+          <button class="btn danger sm" data-del-account="${p.id}" data-del-name="${esc(p.display_name || "عضو")}">🗑 احذف الحساب</button>` : ""}</div></div>`).join("")}`);
   }
   setTimeout(() => {
+    document.querySelectorAll("[data-status-tab]").forEach((b) => b.onclick = () => { statusTab = b.dataset.statusTab; render(); });
+    document.querySelectorAll("[data-coll]").forEach((b) => b.onclick = () => {
+      const id = b.dataset.coll;
+      collOpen[id] = !collOpen[id];
+      const body = b.closest(".collapsible")?.querySelector(".coll-body");
+      if (body) body.hidden = !collOpen[id];
+      b.setAttribute("aria-expanded", String(!!collOpen[id]));
+    });
     $("#nt-add").onclick = addTask;
     document.querySelectorAll("[data-del-task]").forEach((b) => b.onclick = () => deleteTask(b.dataset.delTask));
     document.querySelectorAll("[data-decide]").forEach((b) => b.onclick = () => decideExcuse(b.dataset.decide, b.dataset.approve === "1"));

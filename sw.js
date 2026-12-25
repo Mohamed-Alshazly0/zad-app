@@ -1,6 +1,6 @@
 // زاد — service worker بسيط: يخزّن واجهة التطبيق للفتح من الشاشة الرئيسية،
 // ويسيب طلبات سوبا بيس للشبكة على طول (بيانات حية، مفيش تخزين قديم).
-const CACHE = "zad-v5";
+const CACHE = "zad-v6";
 const SHELL = ["./", "./index.html", "./style.css", "./app.js", "./manifest.json", "./logo.jpg", "./splash.mp4", "./icons/icon-192.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
