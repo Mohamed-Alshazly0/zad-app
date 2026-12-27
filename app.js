@@ -162,7 +162,7 @@ function pointsFor(memberId, pred) {
   return completions.filter((c) => c.user_id === memberId && pred(c.done_on)).reduce((s, c) => s + c.points_earned, 0);
 }
 function streakFor(memberId) {
-  const days = new Set(completions.filter((c) => c.user_id === memberId).map((c) => c.done_on));
+  const days = new Set(completions.filter((c) => c.user_id === memberId && c.points_earned > 0).map((c) => c.done_on));
   const today = cairoToday();
   let streak = 0, cursor = days.has(today) ? today : addDays(today, -1);
   while (days.has(cursor) && streak < 365) { streak += 1; cursor = addDays(cursor, -1); }
@@ -173,6 +173,12 @@ function memberName(id) {
   return p ? (p.display_name || "عضو") : "عضو";
 }
 function taskById(id) { return tasks.find((t) => t.id === id); }
+
+// نقاط الخصم على عذر مرفوض: صف إنجاز سالب لنفس العضو/المهمة/اليوم (0 لو مفيش خصم)
+function penaltyFor(ex) {
+  const p = completions.find((c) => c.user_id === ex.user_id && c.task_id === ex.task_id && c.done_on === ex.excuse_date && c.points_earned < 0);
+  return p ? -p.points_earned : 0;
+}
 
 // ---------- rendering ----------
 
@@ -401,8 +407,8 @@ function renderToday() {
   const today = cairoToday(), yesterday = addDays(today, -1);
   const todayTasks = tasks.filter((t) => occursOn(t, today));
   const yTasks = tasks.filter((t) => occursOn(t, yesterday));
-  const doneToday = new Set(completions.filter((c) => c.user_id === me.id && c.done_on === today).map((c) => c.task_id));
-  const doneY = new Set(completions.filter((c) => c.user_id === me.id && c.done_on === yesterday).map((c) => c.task_id));
+  const doneToday = new Set(completions.filter((c) => c.user_id === me.id && c.done_on === today && c.points_earned > 0).map((c) => c.task_id));
+  const doneY = new Set(completions.filter((c) => c.user_id === me.id && c.done_on === yesterday && c.points_earned > 0).map((c) => c.task_id));
   const missedY = yTasks.filter((t) => !doneY.has(t.id));
   const myExcusesY = new Set(excuses.filter((e) => e.user_id === me.id && e.excuse_date === yesterday).map((e) => e.task_id));
   const pct = todayTasks.length ? Math.round((doneToday.size / todayTasks.length) * 100) : 0;
@@ -433,7 +439,7 @@ function renderToday() {
     for (const t of missedY) {
       if (myExcusesY.has(t.id)) {
         const ex = excuses.find((e) => e.user_id === me.id && e.task_id === t.id && e.excuse_date === yesterday);
-        h += `<div class="excuse"><div class="e-head">${esc(t.title)}</div><div class="e-text">${esc(ex ? ex.reason : "")}</div><div class="small">${ex && ex.status === "accepted" ? "اتقبل — خدت نقط المهمة" : ex && ex.status === "rejected" ? "اترفض" : "مستني قرار المشرفين"}</div></div>`;
+        h += `<div class="excuse"><div class="e-head">${esc(t.title)}</div><div class="e-text">${esc(ex ? ex.reason : "")}</div><div class="small">${ex && ex.status === "accepted" ? "اتقبل — خدت نقط المهمة" : ex && ex.status === "rejected" ? (penaltyFor(ex) ? `اترفض واتخصم ${penaltyFor(ex)} نقطة` : "اترفض") : "مستني قرار المشرفين"}</div></div>`;
       } else {
         h += `<div class="task"><div><div class="t-title">${esc(t.title)}</div><div class="t-meta">فاتتك امبارح</div></div></div>
         <textarea class="excuse-box" id="exc-${t.id}" placeholder="اكتب عذرك هنا…"></textarea>
@@ -457,7 +463,7 @@ function renderLeaders() {
     week: pointsFor(p.id, (d) => d >= weekStart && d <= today),
     month: pointsFor(p.id, (d) => d >= monthStart && d <= today),
     all: pointsFor(p.id, () => true),
-    doneToday: completions.filter((c) => c.user_id === p.id && c.done_on === today).length,
+    doneToday: completions.filter((c) => c.user_id === p.id && c.done_on === today && c.points_earned > 0).length,
     streak: streakFor(p.id),
   })).sort((a, b) => b.all - a.all);
   const val = (r) => leadersPeriod === "today" ? r.today : leadersPeriod === "week" ? r.week : leadersPeriod === "month" ? r.month : r.all;
@@ -513,8 +519,8 @@ function renderAdmin() {
   const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, -(6 - i)));
   const todayTasks = tasks.filter((t) => occursOn(t, today));
   const possibleWeek = last7.reduce((s, d) => s + tasks.filter((t) => occursOn(t, d)).length, 0);
-  const doneCount = (id, dates) => completions.filter((c) => c.user_id === id && dates.includes(c.done_on)).length;
-  const doneTodayAll = completions.filter((c) => c.done_on === today).length;
+  const doneCount = (id, dates) => completions.filter((c) => c.user_id === id && dates.includes(c.done_on) && c.points_earned > 0).length;
+  const doneTodayAll = completions.filter((c) => c.done_on === today && c.points_earned > 0).length;
   const possibleToday = profiles.length * todayTasks.length;
   const commitPct = possibleToday ? Math.round((doneTodayAll / possibleToday) * 100) : 0;
   const fullToday = profiles.filter((p) => todayTasks.length && doneCount(p.id, [today]) === todayTasks.length);
@@ -621,9 +627,10 @@ function renderAdmin() {
       return `<div class="excuse"><div class="e-head">${esc(memberName(e.user_id))} — ${esc(t ? t.title : "مهمة")} <span class="small">(${e.excuse_date} • ${t ? t.points : 0} نقطة)</span></div>
         <div class="e-text">${esc(e.reason)}</div>
         <div class="e-actions"><button class="btn sm" data-decide="${e.id}" data-approve="1">اقبل واديله النقط</button>
-        <button class="btn danger sm" data-decide="${e.id}" data-approve="0">ارفض</button></div></div>`;
+        <button class="btn danger sm" data-decide="${e.id}" data-approve="0">ارفض</button>
+        <button class="btn danger sm" data-decide="${e.id}" data-approve="0" data-penalize="1">ارفض واخصم النقط</button></div></div>`;
     }).join("") : '<p class="muted">مفيش أعذار مستنية.</p>'}
-    ${doneEx.length ? `<div class="collapsible" style="margin-top:14px"><button type="button" class="coll-head" data-coll="decided-excuses" aria-expanded="${!!collOpen["decided-excuses"]}"><h3 style="font-size:16px">أعذار اتقرر فيها</h3><span class="small">${doneEx.length}</span><span class="coll-chev">▾</span></button><div class="coll-body" ${collOpen["decided-excuses"] ? "" : "hidden"}>` + doneEx.slice(0, 10).map((e) => `<div class="small">• ${esc(memberName(e.user_id))} — ${esc(taskById(e.task_id)?.title || "مهمة")}: ${e.status === "accepted" ? "اتقبل" : "اترفض"}</div>`).join("") + `</div></div>` : ""}
+    ${doneEx.length ? `<div class="collapsible" style="margin-top:14px"><button type="button" class="coll-head" data-coll="decided-excuses" aria-expanded="${!!collOpen["decided-excuses"]}"><h3 style="font-size:16px">أعذار اتقرر فيها</h3><span class="small">${doneEx.length}</span><span class="coll-chev">▾</span></button><div class="coll-body" ${collOpen["decided-excuses"] ? "" : "hidden"}>` + doneEx.slice(0, 10).map((e) => `<div class="small">• ${esc(memberName(e.user_id))} — ${esc(taskById(e.task_id)?.title || "مهمة")}: ${e.status === "accepted" ? "اتقبل" : (penaltyFor(e) ? `اترفض −${penaltyFor(e)} نقطة` : "اترفض")}</div>`).join("") + `</div></div>` : ""}
   </div>`;
 
   // Members & roles (owner only, قسم قابل للطي، مقفول افتراضيًا)
@@ -647,7 +654,7 @@ function renderAdmin() {
     });
     $("#nt-add").onclick = addTask;
     document.querySelectorAll("[data-del-task]").forEach((b) => b.onclick = () => deleteTask(b.dataset.delTask));
-    document.querySelectorAll("[data-decide]").forEach((b) => b.onclick = () => decideExcuse(b.dataset.decide, b.dataset.approve === "1"));
+    document.querySelectorAll("[data-decide]").forEach((b) => b.onclick = () => decideExcuse(b.dataset.decide, b.dataset.approve === "1", b.dataset.penalize === "1"));
     document.querySelectorAll("[data-role]").forEach((b) => b.onclick = () => setRole(b.dataset.role, b.dataset.to));
     document.querySelectorAll("[data-del-account]").forEach((b) => b.onclick = () => deleteAccount(b.dataset.delAccount, b.dataset.delName));
     const sel = $("#nt-freq-sel");
@@ -677,7 +684,7 @@ function renderReports() {
   h += `<div class="card"><h3>أعذاري</h3>
     ${mine.length ? mine.map((e) => `<div class="excuse"><div class="e-head">${esc(taskById(e.task_id)?.title || "مهمة")} <span class="small">(${e.excuse_date})</span></div>
       <div class="e-text">${esc(e.reason)}</div>
-      <div class="small">${e.status === "accepted" ? "اتقبل — خدت نقط المهمة" : e.status === "rejected" ? "اترفض" : "مستني قرار المشرفين"}</div></div>`).join("")
+      <div class="small">${e.status === "accepted" ? "اتقبل — خدت نقط المهمة" : e.status === "rejected" ? (penaltyFor(e) ? `اترفض واتخصم ${penaltyFor(e)} نقطة` : "اترفض") : "مستني قرار المشرفين"}</div></div>`).join("")
     : '<p class="muted">لو فاتتك مهمة وعندك عذر، اكتبه من تحت المهمة والمشرفين هيقرروا يدوك النقط ولا لأ.</p>'}
   </div>`;
   return h;
@@ -705,9 +712,9 @@ async function refresh(rerender = true) {
 }
 
 async function toggleTask(taskId, date, points) {
-  const done = completions.some((c) => c.user_id === me.id && c.task_id === taskId && c.done_on === date);
+  const done = completions.some((c) => c.user_id === me.id && c.task_id === taskId && c.done_on === date && c.points_earned > 0);
   // Optimistic UI
-  if (done) completions = completions.filter((c) => !(c.user_id === me.id && c.task_id === taskId && c.done_on === date));
+  if (done) completions = completions.filter((c) => !(c.user_id === me.id && c.task_id === taskId && c.done_on === date && c.points_earned > 0));
   else completions.push({ id: "tmp", user_id: me.id, task_id: taskId, done_on: date, points_earned: points });
   render();
   try {
@@ -739,14 +746,20 @@ async function submitExcuse(taskId, date) {
   await refresh();
 }
 
-async function decideExcuse(excuseId, approve) {
+async function decideExcuse(excuseId, approve, penalize) {
   const ex = excuses.find((e) => e.id === excuseId);
   if (!ex) return;
   try {
+    const t = taskById(ex.task_id);
     if (approve) {
-      const t = taskById(ex.task_id);
       if (t) {
         const { error } = await supabase.from("completions").insert({ user_id: ex.user_id, task_id: ex.task_id, done_on: ex.excuse_date, points_earned: t.points });
+        if (error && !/duplicate|unique/i.test(error.message || "")) throw error;
+      }
+    } else if (penalize) {
+      // عذر بيستعبط: ارفضه واخصم نقط المهمة من العضو (صف سالب؛ لا يُحسب إنجازًا)
+      if (t) {
+        const { error } = await supabase.from("completions").insert({ user_id: ex.user_id, task_id: ex.task_id, done_on: ex.excuse_date, points_earned: -t.points });
         if (error && !/duplicate|unique/i.test(error.message || "")) throw error;
       }
     }
